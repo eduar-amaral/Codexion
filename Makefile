@@ -8,18 +8,22 @@ SRC_DIR		= src
 OBJ_DIR		= obj
 
 SRCS		= main.c \
-			  parsing/parsing.c \
 			  core/cleanup.c \
 			  core/errors.c \
 			  core/init.c \
+			  parsing/parsing.c \
+			  scheduler/acquire.c \
+			  scheduler/dispatch.c \
+			  scheduler/heap_order.c \
+			  scheduler/heap.c \
+			  scheduler/queue.c \
+			  scheduler/wait.c \
 			  sim/coder.c \
 			  sim/run.c \
 			  sim/monitor.c \
+			  sim/progress.c \
 			  sync/dongle.c \
-			  sync/dongle_queue.c \
-			  sync/heap.c \
 			  utils/log.c \
-			  utils/heap_utils.c \
 			  utils/time.c
 
 OBJS		= $(addprefix $(OBJ_DIR)/, $(SRCS:.c=.o))

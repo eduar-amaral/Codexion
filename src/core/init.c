@@ -5,8 +5,8 @@
 /*                                                    +:+ +:+         +:+     */
 /*   By: eamaral- <eamaral-@student.42lisboa.com    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
-/*   Created: 2026/12/11 18:52:26 by eamaral-          #+#    #+#             */
-/*   Updated: 2026/12/15 14:00:16 by eamaral-         ###   ########.fr       */
+/*   Created: 2026/12/02 18:37:30 by eamaral-          #+#    #+#             */
+/*   Updated: 2026/12/17 18:37:36 by eamaral-         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -17,10 +17,10 @@ static void	init_coders(t_sim *sim)
 	int	i;
 
 	i = 0;
-	while (i < sim->number_of_coders)
+	while (i < sim->config.number_of_coders)
 	{
-		sim->coders[i].id = i + 1;
-		sim->coders[i].sim = sim;
+		sim->resources.coders[i].id = i + 1;
+		sim->resources.coders[i].sim = sim;
 		i++;
 	}
 }
@@ -32,19 +32,23 @@ void	assign_dongles(t_sim *sim)
 	int	right;
 
 	i = 0;
-	while (i < sim->number_of_coders)
+	while (i < sim->config.number_of_coders)
 	{
 		left = i;
-		right = (i + 1) % sim->number_of_coders;
-		sim->coders[i].first_dongle = &sim->dongles[left];
-		sim->coders[i].second_dongle = &sim->dongles[right];
+		right = (i + 1) % sim->config.number_of_coders;
+		sim->resources.coders[i].dongles.first
+			= &sim->resources.dongles[left];
+		sim->resources.coders[i].dongles.second
+			= &sim->resources.dongles[right];
 		if (right < left)
 		{
-			sim->coders[i].first_dongle = &sim->dongles[right];
-			sim->coders[i].second_dongle = &sim->dongles[left];
+			sim->resources.coders[i].dongles.first
+				= &sim->resources.dongles[right];
+			sim->resources.coders[i].dongles.second
+				= &sim->resources.dongles[left];
 		}
-		if (sim->number_of_coders == 1)
-			sim->coders[i].second_dongle = NULL;
+		if (sim->config.number_of_coders == 1)
+			sim->resources.coders[i].dongles.second = NULL;
 		i++;
 	}
 }
@@ -54,27 +58,44 @@ void	init_deadlines(t_sim *sim)
 	int	i;
 
 	i = 0;
-	while (i < sim->number_of_coders)
+	while (i < sim->config.number_of_coders)
 	{
-		sim->coders[i].last_compile_start = sim->start_time;
+		sim->resources.coders[i].progress.last_compile_start
+			= sim->runtime.start_time;
 		i++;
 	}
+}
+
+static t_error	init_scheduler(t_sim *sim)
+{
+	if (pthread_mutex_init(&sim->sync.scheduler_mutex, NULL) != 0)
+		return (MUTEX_SCHEDULER_ERROR);
+	sim->sync.scheduler_mutex_initialized = 1;
+	if (pthread_cond_init(&sim->sync.scheduler_cond, NULL) != 0)
+		return (COND_SCHEDULER_ERROR);
+	sim->sync.scheduler_cond_initialized = 1;
+	return (NO_ERROR);
 }
 
 t_error	init_sim(t_sim *sim)
 {
 	t_error	err;
 
-	if (pthread_mutex_init(&sim->log_mutex, NULL) != 0)
-		return (MUTEX_ERROR);
-	sim->log_inited = 1;
-	if (pthread_mutex_init(&sim->state_mutex, NULL) != 0)
-		return (MUTEX_ERROR);
-	sim->state_inited = 1;
-	sim->coders = malloc(sizeof(t_coder) * sim->number_of_coders);
-	if (!sim->coders)
-		return (MALLOC_ERROR);
-	memset(sim->coders, 0, sizeof(t_coder) * sim->number_of_coders);
+	if (pthread_mutex_init(&sim->sync.log_mutex, NULL) != 0)
+		return (MUTEX_LOG_ERROR);
+	sim->sync.log_inited = 1;
+	if (pthread_mutex_init(&sim->sync.state_mutex, NULL) != 0)
+		return (MUTEX_STATE_ERROR);
+	sim->sync.state_inited = 1;
+	err = init_scheduler(sim);
+	if (err != NO_ERROR)
+		return (err);
+	sim->resources.coders = malloc(sizeof(t_coder)
+			* sim->config.number_of_coders);
+	if (!sim->resources.coders)
+		return (MALLOC_CODERS_ERROR);
+	memset(sim->resources.coders, 0, sizeof(t_coder)
+		* sim->config.number_of_coders);
 	init_coders(sim);
 	err = init_dongles(sim);
 	if (err == NO_ERROR)

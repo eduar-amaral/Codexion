@@ -5,8 +5,8 @@
 /*                                                    +:+ +:+         +:+     */
 /*   By: eamaral- <eamaral-@student.42lisboa.com    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
-/*   Created: 2026/12/15 10:17:13 by eamaral-          #+#    #+#             */
-/*   Updated: 2026/12/15 14:04:36 by eamaral-         ###   ########.fr       */
+/*   Created: 2026/12/02 20:33:44 by eamaral-          #+#    #+#             */
+/*   Updated: 2026/12/17 20:33:51 by eamaral-         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -36,14 +36,21 @@ static int	do_step(t_coder *coder, const char *msg, int duration)
 
 static int	compile_step(t_coder *coder)
 {
-	pthread_mutex_lock(&coder->sim->state_mutex);
-	coder->last_compile_start = get_time_in_ms();
-	pthread_mutex_unlock(&coder->sim->state_mutex);
-	if (!do_step(coder, "is compiling", coder->sim->time_to_compile))
+	long	end;
+
+	if (!log_compile_start(coder))
 		return (0);
-	pthread_mutex_lock(&coder->sim->state_mutex);
-	coder->compiles_done++;
-	pthread_mutex_unlock(&coder->sim->state_mutex);
+	end = get_time_in_ms() + coder->sim->config.time_to_compile;
+	while (!is_stopped(coder->sim) && get_time_in_ms() < end)
+		usleep(500);
+	pthread_mutex_lock(&coder->sim->sync.state_mutex);
+	if (coder->sim->runtime.stop)
+	{
+		pthread_mutex_unlock(&coder->sim->sync.state_mutex);
+		return (0);
+	}
+	coder->progress.compiles_done++;
+	pthread_mutex_unlock(&coder->sim->sync.state_mutex);
 	return (1);
 }
 
@@ -57,28 +64,28 @@ static int	coder_cycle(t_coder *coder)
 		return (0);
 	}
 	release_dongles(coder);
-	if (!do_step(coder, "is debugging", coder->sim->time_to_debug))
+	if (!do_step(coder, "is debugging",
+			coder->sim->config.time_to_debug))
 		return (0);
-	return (do_step(coder, "is refactoring", coder->sim->time_to_refactor));
+	return (do_step(coder, "is refactoring",
+			coder->sim->config.time_to_refactor));
 }
 
 void	*coder_routine(void *arg)
 {
 	t_coder	*coder;
-	int		count;
 
 	coder = (t_coder *)arg;
-	if (!coder->second_dongle)
+	if (!coder->dongles.second)
 	{
 		lonely_coder(coder);
 		return (NULL);
 	}
-	count = 0;
-	while (count < coder->sim->compiles_required && !is_stopped(coder->sim))
+	while (get_compiles_done(coder) < coder->sim->config.compiles_required
+		&& !is_stopped(coder->sim))
 	{
 		if (!coder_cycle(coder))
 			break ;
-		count++;
 	}
 	return (NULL);
 }
